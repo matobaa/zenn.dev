@@ -10,8 +10,7 @@ published: true
 
 Apple Container 上に kubeadm で Kubernetes を建てました。そのときの手順メモです。2026-08-14時点。
 
-∵ Kubernetesのネットワーク周りの理解がイマイチで復習したかったため。NetworkPolicyを使いたいのでCNIはCalicoを使います。
-
+∵ Kubernetesのネットワーク周りの理解がイマイチで復習したかったため。NetworkPolicyを使いたいのでCNIはCeliumを使います。
 
 ## 手順と成果物の全体像
 
@@ -241,7 +240,7 @@ cp -i /etc/kubernetes/admin.conf ~/.kube/config
 ```
 
 
-## 5-a. Calico を導入する
+## 5-a. Calico を導入する (SKIP)
 
 [Calico quickstart guide](https://docs.tigera.io/calico/latest/getting-started/kubernetes/quickstart) をなぞって、CNI Plugin である Calico をインストールします:
 
@@ -259,7 +258,7 @@ kubectl get tigerastatus -w
 
 ## 5-b. (alt) Celium を導入する
 
-[Cilium Quick Installation](https://docs.tigera.io/calico/latest/getting-started/kubernetes/quickstart) をなぞって、CNI Plugin である Celium をインストールします:
+[Cilium Quick Installation](https://docs.cilium.io/en/stable/gettingstarted/k8s-install-default/#install-the-cilium-cli) をなぞって、CNI Plugin である Celium をインストールします:
 
 ```bash:
 cd
@@ -272,12 +271,38 @@ tar xzvfC cilium-linux-${CLI_ARCH}.tar.gz /usr/local/bin
 rm cilium-linux-${CLI_ARCH}.tar.gz{,.sha256sum}
 
 # install
-cilium install 1.20.2
+cilium install 1.20.2 \
+  --set ipam.mode=kubernetes \
+  --set encryption.enabled=true \
+  --set encryption.type=ipsec \
+  --set l2announcements.enabled=true \
+  --set externalIPs.enabled=true
+
 
 # status check
 cilium status
 ```
 
+## 5-b-2. IPSecを有効にする (WIP)
+
+```
+# 共有鍵を作る
+kubectl create -n kube-system secret generic cilium-ipsec-keys --from-literal=keys="3+ rfc4106(gcm(aes)) $(xxd -p -l20 /dev/urandom) 128"
+
+
+# IPSecを有効にする
+curl -L https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash  # helmをインストールして
+
+helm repo add cilium https://helm.cilium.io/
+helm repo update
+helm upgrade cilium cilium/cilium -n kube-system --reuse-values \
+  --set encryption.enabled=true \
+  --set encryption.type=ipsec
+
+# kiac full カーネルではCONFIG_XFRM_INTERFACEがセットされていないのでエラーになってしまう)
+# https://docs.cilium.io/en/stable/network/encryption-ipsec/
+# zgrep -E "CONFIG_NET_KEY|CONFIG_XFRM" /proc/config.gz
+```
 
 ## 5-c. CNIのエラーを解消する
 
@@ -288,6 +313,8 @@ calico-nodeが `Error: path "/sys/fs" is mounted on "/sys" but it is not a share
 /usr/bin/mount --make-shared /sys
 /usr/bin/mount --make-shared /run
 /usr/bin/mount --make-shared /var/run
+# findmnt -o TARGET,PROPAGATION 
+
 ```
 
 
@@ -308,6 +335,7 @@ kubeadm join k8s-api.container.internal:6443 --token p1vryh.ltwnr9nwko200vos \
 
 `container-2` でも同様にします。
 
+note: certificate-key がわからなくなったときは、[手で複製](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/#manual-certs)できます。
 
 ## 7. Workerを作成する
 
