@@ -45,3 +45,23 @@ container run --rm ubuntu cat /proc/version
 ```
 
 
+## 追記: Cilium IPSec を使えるカーネルを用意する
+
+2026-09-24 時点の 6.12.28-kiac-full では、
+Cilium の [Requirements for IPsec](https://docs.cilium.io/en/stable/operations/system_requirements/?utm_source=gemini#requirements-for-ipsec) がいくつか有効になっていません。
+
+そこで、それらを有効にしたカーネルを組み立てます:
+
+1. http://github.com/saiyam1814/kiac をフォークする
+1. kernel/config-full に、[Requirements for IPsec](https://docs.cilium.io/en/stable/operations/system_requirements/?utm_source=gemini#requirements-for-ipsec) に記載のCONFIGを追記する
+1. Github Actions で kernel-build ワークフローを実行する
+1. 生成物を Upload kernel build ジョブの Artifact download URL から取り出し、前述した手順で設定する。
+
+## 確認方法
+
+```
+# zgrep -iE 'xfrm' /proc/config.gz
+```
+
+これで Cilium の Transparent Encryption の実験もできました。
+
