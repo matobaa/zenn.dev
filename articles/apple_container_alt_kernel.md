@@ -57,6 +57,27 @@ Cilium の [Requirements for IPsec](https://docs.cilium.io/en/stable/operations/
 1. Github Actions で kernel-build ワークフローを実行する
 1. 生成物を Upload kernel build ジョブの Artifact download URL から取り出し、前述した手順で設定する。
 
+
+## 追記: appArmor を使えるカーネルを用意する
+
+```
+# zgrep -iE 'lsm' /proc/config.gz
+CONFIG_LSM="yama,loadpin,safesetid,integrity"
+```
+
+これでは AppArmorを使えません。使えるようにしましょう。kernel/config-full に以下の3行を追加します:
+```
+CONFIG_SECURITY=y
+CONFIG_SECURITY_APPARMOR=y
+CONFIG_DEFAULT_SECURITY_APPARMOR=y
+# CONFIG_LSM may not overwrite
+```
+
+起動後、
+`mount -t securityfs securityfs /sys/kernel/security`
+を実行することで、appArmorを利用できます。
+
+
 ## 確認方法
 
 ```
@@ -65,3 +86,4 @@ Cilium の [Requirements for IPsec](https://docs.cilium.io/en/stable/operations/
 
 これで Cilium の Transparent Encryption の実験もできました。
 
+これで AppArmor の実験もできました。
